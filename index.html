@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plant Transpiration &amp; Xylem Water Transport Virtual Lab</title>
+    <!-- Tailwind CSS for responsive layout and modern scientific UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for procedural Web Audio sound cues (no external audio URLs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Tactile Lab Bench Surface */
+        .lab-bench {
+            background: radial-gradient(circle at 50% 18%, #334155 0%, #1e293b 65%, #0f172a 100%);
+            position: relative;
+        }
+        .bench-tabletop {
+            background: linear-gradient(180deg, #475569 0%, #334155 15%, #1e293b 100%);
+            border-top: 4px solid #64748b;
+            box-shadow: inset 0 10px 25px rgba(0,0,0,0.45);
+        }
+
+        /* Realistic Laboratory Glassware */
+        .glassware {
+            background: linear-gradient(135deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.2) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.48);
+            border-top: none;
+            box-shadow: inset 0 0 16px rgba(255,255,255,0.16), 0 14px 28px rgba(0,0,0,0.38);
+            backdrop-filter: blur(2px);
+        }
+        .glass-rim {
+            border: 2px solid rgba(255, 255, 255, 0.58);
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        /* Draggable Lab Apparatus */
+        .draggable-item {
+            cursor: grab;
+            transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), filter 0.2s;
+            touch-action: none;
+        }
+        .draggable-item:hover {
+            transform: translateY(-4px) scale(1.03);
+            filter: drop-shadow(0 12px 16px rgba(0,0,0,0.45));
+        }
+        .draggable-item.dragging {
+            cursor: grabbing;
+            opacity: 0.94;
+            z-index: 9999 !important;
+            transform: scale(1.08);
+            filter: drop-shadow(0 22px 28px rgba(0,0,0,0.6));
+            transition: none;
+        }
+
+        /* Active Drop Zone Target Pulse */
+        .drop-zone-active {
+            outline: 3px dashed #38bdf8 !important;
+            outline-offset: 6px;
+            background-color: rgba(56, 189, 248, 0.14) !important;
+            animation: pulseZone 1.4s infinite ease-in-out;
+        }
+        .drop-zone-hover {
+            outline: 3px solid #22c55e !important;
+            outline-offset: 6px;
+            background-color: rgba(34, 197, 94, 0.24) !important;
+            transform: scale(1.03);
+        }
+        @keyframes pulseZone {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+            50% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+        }
+
+        /* Dye Droplet Falling & Swirling Diffusion */
+        @keyframes dyeDrop {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            85% { transform: translateY(48px) scale(0.95); opacity: 1; }
+            100% { transform: translateY(60px) scale(2.2, 0.4); opacity: 0; }
+        }
+        .dye-droplet {
+            animation: dyeDrop 0.48s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+        }
+
+        /* Fan Blades Spinning */
+        @keyframes spinBlades {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .fan-spinning {
+            animation: spinBlades var(--fan-speed, 0.6s) linear infinite;
+            transform-origin: center;
+        }
+
+        /* Wind Breeze Streaks */
+        @keyframes windBlow {
+            0% { transform: translateX(0) scaleX(0.6); opacity: 0; }
+            25% { opacity: 0.7; }
+            100% { transform: translateX(230px) scaleX(1.3); opacity: 0; }
+        }
+        .wind-streak {
+            animation: windBlow 1.1s linear infinite;
+        }
+
+        /* Transpiration Vapor Rising from Leaves */
+        @keyframes vaporRise {
+            0% { transform: translateY(0) scale(0.7); opacity: 0; }
+            30% { opacity: 0.65; }
+            100% { transform: translateY(-65px) scale(1.4); opacity: 0; }
+        }
+        .vapor-particle {
+            animation: vaporRise 1.8s ease-out infinite;
+        }
+
+        /* Upward Xylem Flow Pulse */
+        @keyframes xylemFlow {
+            0% { stroke-dashoffset: 24; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .xylem-stream {
+            stroke-dasharray: 4 8;
+            animation: xylemFlow var(--xylem-speed, 1.2s) linear infinite;
+        }
+
+        /* Sun Lamp Glow */
+        @keyframes sunPulse {
+            0%, 100% { opacity: 0.78; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.03); }
+        }
+        .sun-cone {
+            animation: sunPulse 2.2s infinite ease-in-out;
+        }
+
+        /* Floating Visual Action Pill */
+        @keyframes cueFloat {
+            0% { transform: translateY(8px) scale(0.85); opacity: 0; }
+            20% { transform: translateY(0) scale(1.05); opacity: 1; }
+            80% { transform: translateY(-10px) scale(1); opacity: 1; }
+            100% { transform: translateY(-20px) scale(0.9); opacity: 0; }
+        }
+        .action-cue {
+            animation: cueFloat 1.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- TOP LAB HEADER -->
+    <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 z-30 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400 shadow-inner">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                    Plant Transpiration &amp; Xylem Water Transport Lab
+                    <span class="hidden md:inline-block text-xs font-medium px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">Interactive Biology Lab</span>
+                </h1>
+                <p class="text-xs text-slate-400">Drag &amp; drop lab apparatus or click controls to observe capillary &amp; transpiration pull</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Dye Color Selector -->
+            <div class="hidden sm:flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700" title="Choose Tracer Dye Color">
+                <span class="text-[11px] font-semibold text-slate-300">Tracer Dye:</span>
+                <button type="button" onclick="setDyeColor('red')" id="dyeBtnRed" class="w-5 h-5 rounded-full bg-rose-500 ring-2 ring-white transition cursor-pointer" title="Red Eosin Dye"></button>
+                <button type="button" onclick="setDyeColor('blue')" id="dyeBtnBlue" class="w-5 h-5 rounded-full bg-sky-500 opacity-70 hover:opacity-100 transition cursor-pointer" title="Blue Methylene Dye"></button>
+            </div>
+
+            <!-- Sound Toggle -->
+            <button type="button" id="soundToggleBtn" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition cursor-pointer">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden md:inline">Audio: ON</span>
+            </button>
+
+            <!-- Reset Lab -->
+            <button type="button" onclick="resetLab()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-xs font-semibold text-rose-300 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>Reset Lab</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN SPLIT WORKSPACE -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- LEFT/CENTER: INTERACTIVE 2D LAB BENCH -->
+        <section id="labBench" class="lab-bench flex-1 relative flex flex-col justify-between min-h-[560px] lg:min-h-0 overflow-hidden select-none">
+
+            <!-- Top Guidance Banner & Live Potometer Readouts -->
+            <div class="p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 z-30 pointer-events-none">
+                <div class="pointer-events-auto bg-slate-900/95 backdrop-blur-md border border-sky-500/40 rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-3 max-w-xl">
+                    <span class="flex h-3 w-3 relative shrink-0">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-sky-500"></span>
+                    </span>
+                    <p id="actionPromptText" class="text-xs sm:text-sm font-medium text-sky-100">
+                        Stage 1A: Drag the <strong class="text-sky-300">Glass Beaker</strong> onto the central <strong class="text-amber-300">Lab Stand</strong>.
+                    </p>
+                </div>
+
+                <!-- Live Telemetry Pill -->
+                <div class="pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3.5 py-2 shadow-lg mono text-xs">
+                    <div class="flex items-center gap-1.5 pr-2.5 border-r border-slate-700" title="Transpiration Rate">
+                        <span class="text-sky-400">💧</span>
+                        <span id="rateDisplay" class="text-slate-200 font-bold">0.0 mL/h</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 pr-2.5 border-r border-slate-700" title="Xylem Dye Column Height">
+                        <span class="text-rose-400">📏</span>
+                        <span id="heightDisplay" class="text-emerald-400 font-bold">0.0 cm</span>
+                    </div>
+                    <div class="flex items-center gap-1.5" title="Simulated Lab Clock">
+                        <span class="text-amber-400">⏱️</span>
+                        <span id="clockDisplay" class="text-amber-300 font-bold">0.0 hrs</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OVERHEAD SUN / HEAT LAMP FIXTURE (Top Right of Bench) -->
+            <div id="sunFixture" class="absolute top-20 right-4 sm:right-8 z-30 flex flex-col items-center pointer-events-auto">
+                <div onclick="toggleSunLamp()" class="bg-slate-800/95 border-2 border-slate-600 hover:border-amber-400/80 rounded-2xl p-2.5 shadow-2xl flex flex-col items-center cursor-pointer transition">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-300 mb-1">Solar Heat Lamp</span>
+                    <div id="sunBulbIcon" class="w-11 h-11 rounded-full bg-slate-700 border-2 border-slate-500 flex items-center justify-center text-xl transition-all">
+                        ☀️
+                    </div>
+                    <button type="button" id="sunLampBtn" class="mt-1.5 px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-500 transition cursor-pointer">
+                        Lamp: OFF
+                    </button>
+                </div>
+                <!-- Sunbeam Light Cone (strictly pointer-events-none) -->
+                <div id="sunBeamCone" class="hidden pointer-events-none w-64 h-80 -mt-1 -ml-16 bg-gradient-to-b from-amber-300/40 via-yellow-200/15 to-transparent sun-cone" style="clip-path: polygon(35% 0%, 75% 0%, 100% 100%, 0% 100%);"></div>
+            </div>
+
+            <!-- WIND BREEZE FAN FIXTURE (Middle Left of Bench) -->
+            <div id="fanFixture" class="absolute top-44 left-3 sm:left-6 z-20 flex flex-col items-center pointer-events-auto">
+                <div onclick="cycleFanSpeed()" class="bg-slate-800/95 border-2 border-slate-600 hover:border-sky-400/80 rounded-2xl p-2.5 shadow-xl flex flex-col items-center cursor-pointer transition" title="Click to toggle breeze speed">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-300 mb-1">Breeze Fan</span>
+                    <!-- Fan Cage & Spinning Blades SVG -->
+                    <svg width="54" height="54" viewBox="0 0 54 54">
+                        <circle cx="27" cy="27" r="24" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/>
+                        <g id="fanBladesGroup">
+                            <path d="M27 27 C22 14, 32 14, 27 27 Z" fill="#38bdf8"/>
+                            <path d="M27 27 C40 22, 40 32, 27 27 Z" fill="#38bdf8"/>
+                            <path d="M27 27 C32 40, 22 40, 27 27 Z" fill="#38bdf8"/>
+                            <path d="M27 27 C14 32, 14 22, 27 27 Z" fill="#38bdf8"/>
+                            <circle cx="27" cy="27" r="4.5" fill="#e2e8f0"/>
+                        </g>
+                    </svg>
+                    <span id="fanSpeedBadge" class="mt-1 px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px] font-bold">OFF</span>
+                </div>
+                <!-- Wind Streaks Layer -->
+                <div id="windStreaksLayer" class="hidden pointer-events-none absolute left-16 top-4 w-60 h-24 overflow-visible">
+                    <div class="wind-streak h-0.5 w-12 bg-sky-300/60 rounded-full mb-4"></div>
+                    <div class="wind-streak h-0.5 w-16 bg-sky-200/50 rounded-full mb-5" style="animation-delay: 0.35s;"></div>
+                    <div class="wind-streak h-0.5 w-10 bg-sky-300/60 rounded-full" style="animation-delay: 0.7s;"></div>
+                </div>
+            </div>
+
+            <!-- Floating Visual Action Cues -->
+            <div id="cueLayer" class="pointer-events-none absolute inset-0 z-40 overflow-hidden"></div>
+
+            <!-- INTERACTIVE LAB BENCH STATIONS -->
+            <div class="relative flex-1 w-full max-w-5xl mx-auto flex items-end justify-around px-2 sm:px-6 pb-8 pt-24 z-10">
+
+                <!-- STATION 1: Preparation Tray (Beaker, Water Pitcher, Dye Dropper, Humidity Dome) -->
+                <div id="prepStation" class="relative flex flex-col items-center justify-end h-72 w-44 sm:w-52">
+                    <div class="grid grid-cols-2 gap-2.5 items-end justify-items-center mb-3 w-full">
+
+                        <!-- Draggable Glass Beaker (Starts here in Stage 1A) -->
+                        <div id="beakerDraggableWrap" class="flex flex-col items-center z-20">
+                            <div id="labBeaker" data-draggable="beaker" class="draggable-item relative w-24 h-28 rounded-b-2xl glassware flex flex-col justify-end overflow-hidden" title="Drag Beaker onto Center Stand">
+                                <div class="glass-rim w-full h-1.5 absolute top-0 left-0"></div>
+                                <div class="absolute left-1.5 top-4 bottom-3 flex flex-col justify-between text-[7px] mono text-white/60 pointer-events-none z-20">
+                                    <span>200ml -</span>
+                                    <span>150ml -</span>
+                                    <span>100ml -</span>
+                                    <span>50ml -</span>
+                                </div>
+                                <!-- Liquid inside Beaker (Fills in Stage 1B, Colors in Stage 1C) -->
+                                <div id="beakerLiquid" class="w-full h-0 transition-all duration-1000 relative flex items-center justify-center" style="background-color: rgba(186, 230, 253, 0.45);">
+                                    <div id="beakerPlantSlot" class="relative z-10 flex items-end justify-center w-full h-full"></div>
+                                </div>
+                            </div>
+                            <span id="beakerCaption" class="mt-1 text-[10px] font-semibold text-slate-300">250mL Beaker</span>
+                        </div>
+
+                        <!-- Draggable Water Pitcher (Stage 1B) -->
+                        <div id="pitcherWrap" class="flex flex-col items-center z-20">
+                            <div id="waterPitcher" data-draggable="pitcher" class="draggable-item flex flex-col items-center p-1" title="Drag over Beaker to fill with water">
+                                <svg width="54" height="62" viewBox="0 0 54 62">
+                                    <!-- Handle -->
+                                    <path d="M 38 18 C 50 18, 50 44, 38 44" fill="none" stroke="#93c5fd" stroke-width="3.5" stroke-linecap="round"/>
+                                    <!-- Pitcher Body -->
+                                    <path d="M 8 12 L 14 56 L 38 56 L 42 12 Z" fill="rgba(186,230,253,0.28)" stroke="#bae6fd" stroke-width="2"/>
+                                    <!-- Water Inside -->
+                                    <polygon points="11,28 14,55 38,55 40,28" fill="rgba(56,189,248,0.65)"/>
+                                    <text x="26" y="45" text-anchor="middle" fill="#fff" font-size="8" font-weight="bold">H₂O</text>
+                                </svg>
+                            </div>
+                            <span class="mt-1 text-[10px] font-semibold text-sky-300">Water Pitcher</span>
+                        </div>
+
+                        <!-- Draggable Tracer Dye Dropper (Stage 1C) -->
+                        <div id="dyeDropperWrap" class="flex flex-col items-center z-20">
+                            <div id="dyeDropper" data-draggable="dropper" class="draggable-item flex flex-col items-center" title="Drag over Beaker to add food coloring">
+                                <div class="w-3.5 h-4 bg-zinc-900 rounded-t-full border border-zinc-600"></div>
+                                <div class="w-5 h-2 bg-slate-700 rounded-sm"></div>
+                                <div id="dyeBottleBody" class="w-10 h-13 rounded-lg bg-rose-700/90 border-2 border-rose-400/70 shadow-lg flex items-center justify-center p-1">
+                                    <span class="text-[7px] font-extrabold text-white text-center leading-tight uppercase">Tracer<br>Dye</span>
+                                </div>
+                            </div>
+                            <span class="mt-1 text-[10px] font-semibold text-rose-300">Dye Dropper</span>
+                        </div>
+
+                        <!-- Draggable Humidity Dome / Bag (Stage 3 Environmental Test) -->
+                        <div id="humidityDomeWrap" class="flex flex-col items-center z-20">
+                            <div id="humidityDomeItem" data-draggable="dome" class="draggable-item flex flex-col items-center p-1" title="Drag onto plant to trap humidity">
+                                <svg width="54" height="58" viewBox="0 0 54 58">
+                                    <path d="M 10 52 L 10 22 C 10 8, 44 8, 44 22 L 44 52 Z" fill="rgba(226,232,240,0.22)" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/>
+                                    <circle cx="20" cy="24" r="2" fill="#7dd3fc"/>
+                                    <circle cx="33" cy="20" r="2.5" fill="#7dd3fc"/>
+                                    <circle cx="27" cy="34" r="2" fill="#7dd3fc"/>
+                                    <text x="27" y="47" text-anchor="middle" fill="#cbd5e1" font-size="7" font-weight="bold">HUMIDITY</text>
+                                </svg>
+                            </div>
+                            <span class="mt-1 text-[10px] font-semibold text-slate-300">Humidity Dome</span>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-300 bg-slate-900/75 px-3 py-0.5 rounded-full border border-slate-700">1. Reagents &amp; Glassware</span>
+                </div>
+
+                <!-- STATION 2: CENTRAL EXPERIMENT STAND (Beaker Drop Zone + Plant Specimen + Potometer Scale) -->
+                <div id="centerStation" class="relative flex flex-col items-center justify-end h-80 w-56 sm:w-64">
+
+                    <!-- Humidity Dome Overlay when placed over Plant -->
+                    <div id="placedHumidityDome" class="hidden absolute bottom-10 w-44 h-60 rounded-t-full border-2 border-dashed border-sky-300/70 bg-sky-200/10 backdrop-blur-[1px] z-30 pointer-events-none flex flex-col items-center justify-start pt-4">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-900/80 text-sky-200 border border-sky-400/40">💦 High Humidity (95%)</span>
+                        <button type="button" onclick="removeHumidityDome()" class="pointer-events-auto mt-1 text-[9px] underline text-amber-300 hover:text-white cursor-pointer">Remove Dome</button>
+                    </div>
+
+                    <!-- Transpiration Vapor Particles Rising from Leaves -->
+                    <div id="vaporContainer" class="absolute top-6 inset-x-8 h-16 pointer-events-none z-20"></div>
+
+                    <!-- Central Ring Stand & Beaker Drop Zone -->
+                    <div id="centerStandDropZone" class="relative flex flex-col items-center justify-end w-44 min-h-[160px] rounded-2xl p-2 transition-all">
+                        <!-- Slot where Beaker sits -->
+                        <div id="standBeakerSlot" class="relative flex flex-col items-center justify-end min-h-[115px] w-full">
+                            <span id="standHintText" class="text-[11px] text-slate-400 border border-dashed border-slate-600 rounded-xl px-3 py-6 text-center">
+                                Drop Beaker Here
+                            </span>
+                        </div>
+                        <!-- Heavy Iron Lab Base -->
+                        <div class="w-40 h-5 bg-slate-800 border-2 border-slate-600 rounded-lg shadow-xl flex items-center justify-center mt-0.5">
+                            <span class="text-[9px] mono font-bold text-slate-400 tracking-wider">EXPERIMENT STAND</span>
+                        </div>
+                    </div>
+                    <span class="mt-2 text-[11px] font-semibold text-slate-300 bg-slate-900/75 px-3 py-0.5 rounded-full border border-slate-700">2. Transpiration Setup</span>
+                </div>
+
+                <!-- STATION 3: Dissection Cutting Board, Plant Specimen, Scalpel & Optical Microscope -->
+                <div id="dissectionStation" class="relative flex flex-col items-center justify-end h-80 w-52 sm:w-60">
+
+                    <!-- Optical Microscope (Stage 4 Drop Zone) -->
+                    <div id="microscopeDropZone" class="mb-3 flex flex-col items-center rounded-2xl p-1.5 transition-all z-20">
+                        <div onclick="openMicroscopeModal()" class="cursor-pointer flex flex-col items-center group" title="Click or drop stem slice onto Microscope Stage">
+                            <svg width="86" height="92" viewBox="0 0 86 92">
+                                <!-- Base -->
+                                <rect x="16" y="80" width="54" height="8" rx="3" fill="#334155" stroke="#64748b" stroke-width="1.5"/>
+                                <!-- C-Arm -->
+                                <path d="M 54 80 C 72 68, 72 28, 48 20" fill="none" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+                                <!-- Eyepiece Tube -->
+                                <rect x="34" y="4" width="12" height="22" rx="2" transform="rotate(-18 40 15)" fill="#1e293b" stroke="#cbd5e1" stroke-width="1.5"/>
+                                <!-- Objective Lens -->
+                                <rect x="36" y="30" width="10" height="14" rx="1.5" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+                                <!-- Microscope Stage -->
+                                <rect x="20" y="52" width="42" height="5" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+                                <!-- Stage Slide Slot -->
+                                <rect id="microscopeSlideHighlight" x="28" y="49" width="26" height="3" rx="1" fill="#38bdf8" opacity="0.4"/>
+                                <!-- Illuminator -->
+                                <circle cx="41" cy="72" r="5" fill="#fde047"/>
+                            </svg>
+                            <span class="text-[10px] font-bold text-sky-300 group-hover:text-white bg-slate-900/85 px-2 py-0.5 rounded border border-sky-500/30">Optical Microscope</span>
+                        </div>
+                    </div>
+
+                    <!-- Cutting Board + Celery/Leafy Shoot Specimen + Scalpel -->
+                    <div id="cuttingBoardDropZone" class="relative flex flex-col items-center rounded-2xl p-2 transition-all">
+                        <!-- Tools Row above Cutting Board -->
+                        <div class="flex items-center gap-3 mb-2">
+                            <!-- Lab Scalpel (Draggable in Stage 2B & Stage 4A) -->
+                            <div id="labScalpel" data-draggable="scalpel" class="draggable-item bg-slate-800/90 border border-slate-600 rounded-lg px-2 py-1 flex items-center gap-1.5 shadow-md" title="Drag across stem base to cut">
+                                <svg width="42" height="16" viewBox="0 0 42 16">
+                                    <rect x="2" y="5" width="24" height="6" rx="2" fill="#38bdf8"/>
+                                    <path d="M 26 6 L 40 8 L 26 11 Z" fill="#e2e8f0"/>
+                                </svg>
+                                <span class="text-[10px] font-bold text-slate-200">Scalpel</span>
+                            </div>
+
+                            <!-- Cross-Section Slice Disk (Appears in Stage 4A after slicing stained stem) -->
+                            <div id="stemSliceDisk" data-draggable="slice" class="hidden draggable-item bg-slate-800 border border-emerald-400/60 rounded-lg px-2 py-1 flex items-center gap-1.5 shadow-lg" title="Drag slice onto Microscope Stage">
+                                <svg width="22" height="22" viewBox="0 0 22 22">
+                                    <ellipse cx="11" cy="11" rx="9" ry="7" fill="#bef264" stroke="#4d7c0f" stroke-width="1.5"/>
+                                    <circle cx="7" cy="10" r="1.5" fill="#f43f5e"/>
+                                    <circle cx="11" cy="8" r="1.5" fill="#f43f5e"/>
+                                    <circle cx="15" cy="10" r="1.5" fill="#f43f5e"/>
+                                </svg>
+                                <span class="text-[10px] font-bold text-emerald-300">Stem Slice</span>
+                            </div>
+                        </div>
+
+                        <!-- Leafy Celery / Carnation Shoot Specimen (Draggable) -->
+                        <div id="plantSpecimen" data-draggable="plant" class="draggable-item relative z-20 flex flex-col items-center" title="Leafy Celery Shoot">
+                            <svg id="celerySvg" width="108" height="145" viewBox="0 0 108 145" class="overflow-visible drop-shadow-md">
+                                <!-- Main Celery Stalk Body -->
+                                <path id="stalkBody" d="M 46 135 L 44 62 C 44 55, 64 55, 64 62 L 62 135 Z" fill="#84cc16" stroke="#3f6212" stroke-width="2"/>
+                                <!-- Left & Right Branch Stems -->
+                                <path d="M 46 72 Q 30 56 26 42" stroke="#65a30d" stroke-width="5" fill="none" stroke-linecap="round"/>
+                                <path d="M 62 72 Q 78 56 82 42" stroke="#65a30d" stroke-width="5" fill="none" stroke-linecap="round"/>
+                                <path d="M 54 62 L 54 32" stroke="#65a30d" stroke-width="5" fill="none" stroke-linecap="round"/>
+
+                                <!-- Internal Xylem Vascular Tubes (Base unstained outline) -->
+                                <g stroke="#365314" stroke-width="2" fill="none" opacity="0.45">
+                                    <path d="M 49 134 L 48 64 Q 34 52 26 40"/>
+                                    <path d="M 54 134 L 54 30"/>
+                                    <path d="M 59 134 L 60 64 Q 74 52 82 40"/>
+                                </g>
+
+                                <!-- Colored Tracer Dye Rising Inside Xylem Vessels (Clipped dynamically by uptake height!) -->
+                                <defs>
+                                    <clipPath id="xylemUptakeClip">
+                                        <rect id="xylemClipRect" x="0" y="140" width="108" height="0"/>
+                                    </clipPath>
+                                </defs>
+                                <g id="stainedXylemGroup" clip-path="url(#xylemUptakeClip)">
+                                    <path id="xylemTube1" d="M 49 134 L 48 64 Q 34 52 26 40" stroke="#f43f5e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+                                    <path id="xylemTube2" d="M 54 134 L 54 30" stroke="#f43f5e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                                    <path id="xylemTube3" d="M 59 134 L 60 64 Q 74 52 82 40" stroke="#f43f5e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+                                    <!-- Animated upward flowing particles inside xylem -->
+                                    <path id="xylemAnimStream" d="M 54 134 L 54 30" stroke="#fecdd3" stroke-width="2" fill="none" class="xylem-stream"/>
+                                </g>
+
+                                <!-- Leaf Clusters (Tint with tracer dye at high uptake!) -->
+                                <g id="leafClusterLeft">
+                                    <ellipse cx="22" cy="36" rx="14" ry="9" transform="rotate(-25 22 36)" fill="#22c55e" stroke="#14532d" stroke-width="1.8"/>
+                                    <path id="leafVeinLeft" d="M 14 40 L 29 33" stroke="#14532d" stroke-width="1.5" stroke-linecap="round"/>
+                                </g>
+                                <g id="leafClusterCenter">
+                                    <ellipse cx="54" cy="22" rx="16" ry="11" fill="#16a34a" stroke="#14532d" stroke-width="1.8"/>
+                                    <path id="leafVeinCenter" d="M 54 31 L 54 14" stroke="#14532d" stroke-width="1.5" stroke-linecap="round"/>
+                                </g>
+                                <g id="leafClusterRight">
+                                    <ellipse cx="86" cy="36" rx="14" ry="9" transform="rotate(25 86 36)" fill="#22c55e" stroke="#14532d" stroke-width="1.8"/>
+                                    <path id="leafVeinRight" d="M 94 40 L 79 33" stroke="#14532d" stroke-width="1.5" stroke-linecap="round"/>
+                                </g>
+
+                                <!-- Fresh Angled Cut Indicator Badge -->
+                                <g id="freshCutBadge" class="hidden">
+                                    <line x1="43" y1="136" x2="65" y2="131" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+                                    <text x="54" y="146" text-anchor="middle" fill="#fef08a" font-size="8" font-weight="bold">FRESH CUT ✓</text>
+                                </g>
+                            </svg>
+                        </div>
+
+                        <!-- Wooden/Polymer Dissection Cutting Board -->
+                        <div class="w-40 h-5 bg-amber-800/90 border-2 border-amber-600/80 rounded-lg shadow-lg flex items-center justify-center -mt-1">
+                            <span class="text-[9px] font-bold text-amber-200 tracking-wider">CUTTING BOARD</span>
+                        </div>
+                    </div>
+                    <span class="mt-2 text-[11px] font-semibold text-slate-300 bg-slate-900/75 px-3 py-0.5 rounded-full border border-slate-700">3. Specimen &amp; Microscope</span>
+                </div>
+            </div>
+
+            <!-- Lab Bench Tabletop Surface -->
+            <div class="bench-tabletop h-10 w-full z-0"></div>
+        </section>
+
+        <!-- RIGHT SIDEBAR: LAB NOTEBOOK, ENVIRONMENTAL CONTROLS & QUIZ -->
+        <aside class="w-full lg:w-96 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col justify-between p-4 sm:p-5 z-20 shadow-2xl overflow-y-auto max-h-[48vh] lg:max-h-screen">
+            <div>
+                <!-- Progress Header -->
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span>📓</span> Lab Notebook
+                    </h2>
+                    <span id="stageBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                        Stage 1 of 5
+                    </span>
+                </div>
+
+                <!-- Step Progress Bar -->
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-4">
+                    <div id="labProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500" style="width: 15%;"></div>
+                </div>
+
+                <!-- 5 Stage Checklist -->
+                <div id="stagesList" class="space-y-2 mb-4"></div>
+
+                <!-- STAGE 3: INTERACTIVE ENVIRONMENTAL CONTROLS PANEL -->
+                <div id="envControlsCard" class="hidden mb-4 bg-slate-800/90 border border-sky-500/40 rounded-2xl p-3.5 shadow-lg space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">🌦️ Transpiration Controls</span>
+                        <span id="stomataStatus" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Stomata: 75% Open</span>
+                    </div>
+
+                    <!-- Sun Lamp Toggle & Breeze Fan Slider -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="toggleSunLamp()" id="panelSunBtn" class="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <span>☀️</span> <span id="panelSunLabel">Sun: OFF</span>
+                        </button>
+                        <button type="button" onclick="toggleDomeFromPanel()" id="panelDomeBtn" class="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-sky-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <span>💦</span> <span id="panelDomeLabel">Dome: OFF</span>
+                        </button>
+                    </div>
+
+                    <!-- Breeze Fan Speed Slider -->
+                    <div>
+                        <div class="flex justify-between text-[11px] font-semibold text-slate-300 mb-1">
+                            <span>💨 Breeze Fan Speed</span>
+                            <span id="panelFanText" class="text-sky-400 font-bold">OFF (0 km/h)</span>
+                        </div>
+                        <input type="range" id="fanSlider" min="0" max="2" step="1" value="0" oninput="setFanLevel(this.value)" class="w-full accent-sky-400 cursor-pointer">
+                        <div class="flex justify-between text-[9px] text-slate-400 px-0.5">
+                            <span>Off</span>
+                            <span>Gentle Breeze</span>
+                            <span>Strong Wind</span>
+                        </div>
+                    </div>
+
+                    <!-- Fast-Forward 4 Hours Time-Lapse Button -->
+                    <button type="button" id="fastForwardBtn" onclick="fastForwardTimeLapse()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                        <span>⏩</span> Fast-Forward 4 Hours (Watch Xylem Rise)
+                    </button>
+                </div>
+
+                <!-- Scientific Explanation Card -->
+                <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-3.5 shadow-inner">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1">
+                        <span>🔬</span>
+                        <span>Why Are We Doing This?</span>
+                    </div>
+                    <p id="scienceWhyText" class="text-xs text-slate-300 leading-relaxed">
+                        Food coloring acts as a visible water tracer. Because pure water is transparent, adding dye lets us track the exact pathway water takes through the plant's vascular tissue.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Contextual Quick-Action Helper Button (for Accessibility / Trackpad convenience) -->
+            <div id="quickActionBox" class="mt-4">
+                <button type="button" id="quickActionBtn" onclick="triggerContextualQuickAction()" class="w-full py-2.5 px-4 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>⚡</span> <span id="quickActionLabel">Place Beaker on Stand</span>
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- STAGE 4: OPTICAL MICROSCOPE CROSS-SECTION MODAL -->
+    <div id="microscopeModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border-2 border-sky-500/60 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-bold">🔬 Optical Microscope View</span>
+                    <span id="magBadge" class="mono text-xs font-bold text-emerald-400">100× Magnification</span>
+                </div>
+                <button type="button" onclick="closeMicroscopeModal()" class="text-slate-400 hover:text-white font-bold text-sm px-2 cursor-pointer">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-300 mb-4">
+                Inspect the stained celery stem cross-section. Click on any labeled tissue inside the eyepiece to examine its biological role!
+            </p>
+
+            <!-- Circular Microscope Eyepiece Viewport -->
+            <div class="flex flex-col sm:flex-row items-center gap-5 mb-4">
+                <div class="relative w-60 h-60 rounded-full border-8 border-slate-800 bg-slate-950 shadow-[inset_0_0_35px_rgba(0,0,0,0.9),0_0_25px_rgba(56,189,248,0.25)] overflow-hidden flex items-center justify-center shrink-0">
+                    <!-- Crosshair Reticle -->
+                    <div class="absolute inset-0 pointer-events-none border border-sky-500/15 rounded-full"></div>
+                    <svg id="microscopeCrossSectionSvg" width="220" height="220" viewBox="0 0 220 220" class="transition-transform duration-300">
+                        <!-- Outer Celery Stalk Epidermis & Parenchyma Ground Tissue -->
+                        <path d="M 35 125 C 25 65, 195 65, 185 125 C 175 175, 45 175, 35 125 Z" fill="#d9f99d" stroke="#4d7c0f" stroke-width="4"/>
+                        <!-- Cellular Honeycomb Texture -->
+                        <g stroke="#bef264" stroke-width="1" opacity="0.7">
+                            <circle cx="80" cy="115" r="14" fill="none"/>
+                            <circle cx="110" cy="110" r="16" fill="none"/>
+                            <circle cx="140" cy="115" r="14" fill="none"/>
+                            <circle cx="95" cy="140" r="15" fill="none"/>
+                            <circle cx="125" cy="140" r="15" fill="none"/>
+                        </g>
+
+                        <!-- Vascular Bundles (Collenchyma + Phloem + Stained Xylem) -->
+                        <!-- Bundle 1 (Left) -->
+                        <g onclick="inspectTissue('xylem')" class="cursor-pointer hover:opacity-80">
+                            <ellipse cx="62" cy="138" rx="13" ry="16" fill="#fef08a" stroke="#65a30d" stroke-width="1.5"/>
+                            <!-- Phloem (Outer cap, unstained) -->
+                            <path d="M 51 142 A 12 12 0 0 0 73 142 Z" fill="#86efac"/>
+                            <!-- Xylem Vessels (Inner hollow tubes stained bright red/blue!) -->
+                            <circle cx="58" cy="132" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="66" cy="132" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="62" cy="125" r="3.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                        </g>
+
+                        <!-- Bundle 2 (Center-Left) -->
+                        <g onclick="inspectTissue('xylem')" class="cursor-pointer hover:opacity-80">
+                            <ellipse cx="94" cy="152" rx="14" ry="17" fill="#fef08a" stroke="#65a30d" stroke-width="1.5"/>
+                            <path d="M 82 156 A 13 13 0 0 0 106 156 Z" fill="#86efac"/>
+                            <circle cx="90" cy="145" r="4.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="99" cy="145" r="4.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="94" cy="137" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                        </g>
+
+                        <!-- Bundle 3 (Center-Right) -->
+                        <g onclick="inspectTissue('phloem')" class="cursor-pointer hover:opacity-80">
+                            <ellipse cx="128" cy="152" rx="14" ry="17" fill="#fef08a" stroke="#65a30d" stroke-width="1.5"/>
+                            <path d="M 116 156 A 13 13 0 0 0 140 156 Z" fill="#86efac"/>
+                            <circle cx="124" cy="145" r="4.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="133" cy="145" r="4.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="128" cy="137" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                        </g>
+
+                        <!-- Bundle 4 (Right) -->
+                        <g onclick="inspectTissue('parenchyma')" class="cursor-pointer hover:opacity-80">
+                            <ellipse cx="158" cy="138" rx="13" ry="16" fill="#fef08a" stroke="#65a30d" stroke-width="1.5"/>
+                            <path d="M 147 142 A 12 12 0 0 0 169 142 Z" fill="#86efac"/>
+                            <circle cx="154" cy="132" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="162" cy="132" r="4" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                            <circle cx="158" cy="125" r="3.5" class="micro-xylem-fill" fill="#f43f5e" stroke="#881337" stroke-width="1"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Interactive Tissue Inspector & Magnification Controls -->
+                <div class="flex-1 space-y-3">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-400">Zoom:</span>
+                        <button type="button" onclick="setMagnification(40, 0.85)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600 cursor-pointer">40×</button>
+                        <button type="button" onclick="setMagnification(100, 1.05)" class="px-2.5 py-1 rounded-lg bg-sky-600 text-xs font-bold text-white border border-sky-400 cursor-pointer">100×</button>
+                        <button type="button" onclick="setMagnification(400, 1.35)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600 cursor-pointer">400×</button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="inspectTissue('xylem')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-xs font-bold cursor-pointer">🔴 Stained Xylem</button>
+                        <button type="button" onclick="inspectTissue('phloem')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-xs font-bold cursor-pointer">🟢 Unstained Phloem</button>
+                        <button type="button" onclick="inspectTissue('parenchyma')" class="px-2.5 py-1 rounded-lg bg-lime-500/20 hover:bg-lime-500/30 border border-lime-500/50 text-lime-300 text-xs font-bold cursor-pointer">🟡 Ground Tissue</button>
+                    </div>
+
+                    <div id="tissueDetailBox" class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 text-xs text-slate-200 leading-relaxed">
+                        <strong class="text-rose-400">Xylem Vessels (Stained):</strong> Notice how ONLY the hollow, thick-walled xylem tubes absorbed the colored tracer dye! Xylem transports water and dissolved minerals upward from roots/stem to leaves via cohesion-tension pull.
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" onclick="completeStage4AndOpenQuiz()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg transition cursor-pointer">
+                Record Observation &amp; Proceed to Stage 5 Quiz →
+            </button>
+        </div>
+    </div>
+
+    <!-- STAGE 5: FINAL LAB CONCLUSION & 3-QUESTION MASTERY QUIZ MODAL -->
+    <div id="quizModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border-2 border-emerald-500/50 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+                    🎓 Stage 5: Lab Conclusion &amp; Mastery Check
+                </span>
+                <button type="button" onclick="closeQuizModal()" class="text-slate-400 hover:text-white font-bold text-sm cursor-pointer">✕</button>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-extrabold text-white mb-2">Cohesion-Tension &amp; Transpiration Verified!</h3>
+            <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+                Your experiment proved that water evaporates through leaf <strong>stomata</strong> (transpiration), creating negative pressure that pulls a continuous column of water upward through the <strong>xylem vessels</strong>.
+            </p>
+
+            <!-- 3 Interactive Questions -->
+            <div class="space-y-4 mb-5 max-h-[52vh] overflow-y-auto pr-1">
+                <!-- Q1 -->
+                <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3.5">
+                    <p class="text-xs font-bold text-white mb-2">1. Which vascular tissue became stained with colored dye inside the stem cross-section?</p>
+                    <div class="grid grid-cols-1 gap-1.5" id="q1Opts">
+                        <button type="button" onclick="answerQuiz(1, this, true)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">A) Xylem vessels (which transport water upward)</button>
+                        <button type="button" onclick="answerQuiz(1, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">B) Phloem sieve tubes (which transport sugars)</button>
+                        <button type="button" onclick="answerQuiz(1, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">C) Outer waxy cuticle layer</button>
+                    </div>
+                    <p id="q1Feedback" class="hidden mt-1.5 text-[11px] font-semibold"></p>
+                </div>
+
+                <!-- Q2 -->
+                <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3.5">
+                    <p class="text-xs font-bold text-white mb-2">2. How did placing the Humidity Dome over the plant affect the transpiration rate?</p>
+                    <div class="grid grid-cols-1 gap-1.5" id="q2Opts">
+                        <button type="button" onclick="answerQuiz(2, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">A) It increased transpiration because trapped water pushed the stem</button>
+                        <button type="button" onclick="answerQuiz(2, this, true)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">B) It slowed transpiration by reducing the water vapor concentration gradient</button>
+                        <button type="button" onclick="answerQuiz(2, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">C) It had zero effect on water uptake</button>
+                    </div>
+                    <p id="q2Feedback" class="hidden mt-1.5 text-[11px] font-semibold"></p>
+                </div>
+
+                <!-- Q3 -->
+                <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3.5">
+                    <p class="text-xs font-bold text-white mb-2">3. Why did turning on both the Solar Lamp and Breeze Fan produce the fastest dye ascent?</p>
+                    <div class="grid grid-cols-1 gap-1.5" id="q3Opts">
+                        <button type="button" onclick="answerQuiz(3, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">A) Wind mechanically blew dye upward from the beaker</button>
+                        <button type="button" onclick="answerQuiz(3, this, true)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">B) Light &amp; warmth opened stomata and boosted evaporation, while wind swept away humid air</button>
+                        <button type="button" onclick="answerQuiz(3, this, false)" class="text-left text-xs p-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">C) The fan cooled the dye below freezing</button>
+                    </div>
+                    <p id="q3Feedback" class="hidden mt-1.5 text-[11px] font-semibold"></p>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button type="button" onclick="closeQuizModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer">
+                    Back to Lab Bench
+                </button>
+                <button type="button" onclick="resetLab()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm transition cursor-pointer">
+                    Restart Experiment
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PLANT TRANSPIRATION & XYLEM WATER TRANSPORT VIRTUAL LAB
+         * Interactive 2D drag-and-drop simulation with real-time transpiration physics,
+         * environmental controls (Solar Lamp, Breeze Fan, Humidity Dome),
+         * optical microscope cross-section viewer, and mastery assessment.
+         */
+
+        const labState = {
+            stage: 1,               // 1 to 5
+            subStep: 'place_beaker',
+            dyeColor: 'red',        // 'red' | 'blue'
+            sunOn: false,
+            fanLevel: 0,            // 0 = Off, 1 = Low, 2 = High
+            domeOn: false,
+            uptakeHeightCm: 0,      // 0 to 15.0 cm
+            elapsedHours: 0,        // 0 to 4.0 hrs
+            isBusy: false,
+            soundOn: true,
+            quizScore: { 1: false, 2: false, 3: false }
+        };
+
+        const STAGES_INFO = [
+            {
+                id: 1,
+                title: "1. Prepare Tracer Dye Solution",
+                desc: "Place beaker on stand, fill with water, and add food coloring.",
+                why: "Food coloring acts as a visible water tracer. Because pure water is transparent, adding dye lets us track the exact pathway water takes through the plant's vascular tissue."
+            },
+            {
+                id: 2,
+                title: "2. Cut & Place Plant Shoot",
+                desc: "Make a fresh angled stem cut with the scalpel and place in dye.",
+                why: "Cutting the stem fresh removes dried or air-blocked (embolized) xylem vessels so a continuous, unbroken water column can form via cohesion and adhesion."
+            },
+            {
+                id: 3,
+                title: "3. Control Transpiration Factors",
+                desc: "Test Sun Lamp, Breeze Fan, & Humidity Dome, then fast-forward 4 hours.",
+                why: "Transpiration is driven by evaporation from leaf stomata. Light and warmth open stomata and increase evaporation; wind sweeps away humid boundary air; a humidity dome traps moisture and slows water pull."
+            },
+            {
+                id: 4,
+                title: "4. Cross-Section & Microscope",
+                desc: "Slice a thin stem disk and inspect stained xylem at 40×–400×.",
+                why: "Under magnification, vascular bundles reveal two distinct tissues: thick-walled hollow Xylem vessels (stained bright red/blue) and living Phloem cells (unstained)."
+            },
+            {
+                id: 5,
+                title: "5. Observation & Mastery Quiz",
+                desc: "Review cohesion-tension theory and complete the lab check.",
+                why: "Hydrogen bonds between water molecules (cohesion) allow evaporation at the leaves to pull water all the way up from the base without a mechanical pump."
+            }
+        ];
+
+        // --- SOUND EFFECTS ENGINE (Tone.js) ---
+        let synth = null;
+        function playCue(type, x = window.innerWidth / 2, y = window.innerHeight / 2) {
+            const labels = {
+                pickup: "🖐️ Grabbed",
+                drop: "✨ Placed",
+                pour: "💧 Filled H₂O",
+                drip: "🎨 Dye Added",
+                cut: "🔪 Clean Cut!",
+                switch: "⚡ Toggled",
+                success: "🎉 Complete!"
+            };
+            if (labels[type]) spawnFloatingCue(labels[type], x, y);
+
+            if (!labState.soundOn || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -12;
+                }
+                const now = Tone.now();
+                if (type === 'pickup') synth.triggerAttackRelease("C5", "32n", now);
+                else if (type === 'drop' || type === 'pour') synth.triggerAttackRelease(["E5", "G5"], "16n", now);
+                else if (type === 'drip' || type === 'switch') synth.triggerAttackRelease("A5", "32n", now);
+                else if (type === 'cut') synth.triggerAttackRelease("D6", "32n", now);
+                else if (type === 'success') synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n", now);
+            } catch (e) {}
+        }
+
+        function spawnFloatingCue(text, x, y) {
+            const layer = document.getElementById('cueLayer');
+            const el = document.createElement('div');
+            el.className = 'action-cue fixed px-2.5 py-1 rounded-full bg-slate-900/90 border border-sky-400/50 text-sky-200 text-xs font-bold shadow-lg pointer-events-none z-50';
+            el.style.left = Math.min(Math.max(20, x - 35), window.innerWidth - 115) + 'px';
+            el.style.top = Math.min(Math.max(60, y - 35), window.innerHeight - 60) + 'px';
+            el.textContent = text;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 1250);
+        }
+
+        function toggleSound() {
+            labState.soundOn = !labState.soundOn;
+            document.getElementById('soundToggleBtn').innerHTML = labState.soundOn
+                ? `<span>🔊</span><span class="hidden md:inline">Audio: ON</span>`
+                : `<span>🔇</span><span class="hidden md:inline">Audio: OFF</span>`;
+        }
+
+        // --- DYE COLOR THEME SWITCHER ---
+        function setDyeColor(color) {
+            labState.dyeColor = color;
+            const redBtn = document.getElementById('dyeBtnRed');
+            const blueBtn = document.getElementById('dyeBtnBlue');
+            const bottle = document.getElementById('dyeBottleBody');
+
+            if (color === 'red') {
+                redBtn.className = "w-5 h-5 rounded-full bg-rose-500 ring-2 ring-white transition cursor-pointer";
+                blueBtn.className = "w-5 h-5 rounded-full bg-sky-500 opacity-70 hover:opacity-100 transition cursor-pointer";
+                bottle.className = "w-10 h-13 rounded-lg bg-rose-700/90 border-2 border-rose-400/70 shadow-lg flex items-center justify-center p-1";
+            } else {
+                blueBtn.className = "w-5 h-5 rounded-full bg-sky-500 ring-2 ring-white transition cursor-pointer";
+                redBtn.className = "w-5 h-5 rounded-full bg-rose-500 opacity-70 hover:opacity-100 transition cursor-pointer";
+                bottle.className = "w-10 h-13 rounded-lg bg-sky-700/90 border-2 border-sky-400/70 shadow-lg flex items-center justify-center p-1";
+            }
+
+            // Update liquid & xylem stroke colors if already dyed
+            const primaryHex = color === 'red' ? '#f43f5e' : '#0284c7';
+            const streamHex = color === 'red' ? '#fecdd3' : '#bae6fd';
+            const liquidRgba = color === 'red' ? 'rgba(244, 63, 94, 0.72)' : 'rgba(2, 132, 199, 0.72)';
+
+            if (labState.stage > 1 || labState.subStep === 'done_stage1') {
+                document.getElementById('beakerLiquid').style.backgroundColor = liquidRgba;
+            }
+            ['xylemTube1', 'xylemTube2', 'xylemTube3'].forEach(id => {
+                document.getElementById(id).setAttribute('stroke', primaryHex);
+            });
+            document.getElementById('xylemAnimStream').setAttribute('stroke', streamHex);
+            document.querySelectorAll('.micro-xylem-fill').forEach(c => c.setAttribute('fill', primaryHex));
+            updatePlantVisualUptake();
+        }
+
+        // --- REAL-TIME TRANSPIRATION PHYSICS ENGINE ---
+        function computeTranspirationRate() {
+            // Only actively transpiring once the cut stem is in the dyed water (Stage >= 3)
+            if (labState.stage < 3) return 0;
+            let rate = 1.2; // Baseline room transpiration (mL/hr)
+            if (labState.sunOn) rate += 1.8;
+            if (labState.fanLevel === 1) rate += 1.1;
+            if (labState.fanLevel === 2) rate += 2.2;
+            if (labState.domeOn) rate *= 0.25; // High humidity drastically suppresses evaporation gradient
+            return +rate.toFixed(1);
+        }
+
+        function updateTelemetryAndAtmosphere() {
+            const rate = computeTranspirationRate();
+            document.getElementById('rateDisplay').textContent = `${rate.toFixed(1)} mL/h`;
+            document.getElementById('heightDisplay').textContent = `${labState.uptakeHeightCm.toFixed(1)} cm`;
+            document.getElementById('clockDisplay').textContent = `${labState.elapsedHours.toFixed(1)} hrs`;
+
+            // Stomata openness indicator
+            const stomataPct = labState.domeOn ? 35 : (labState.sunOn ? 95 : 65);
+            document.getElementById('stomataStatus').textContent = `Stomata: ${stomataPct}% Open`;
+
+            // Xylem flow animation speed
+            const streamEl = document.getElementById('xylemAnimStream');
+            if (rate > 0) {
+                const dur = Math.max(0.25, 2.2 / rate);
+                streamEl.style.setProperty('--xylem-speed', `${dur}s`);
+            }
+
+            // Spawn vapor particles proportional to rate
+            updateVaporParticles(rate);
+        }
+
+        let vaporTimer = null;
+        function updateVaporParticles(rate) {
+            const container = document.getElementById('vaporContainer');
+            if (vaporTimer) clearInterval(vaporTimer);
+            container.innerHTML = '';
+            if (rate <= 0) return;
+
+            const intervalMs = Math.max(220, Math.round(1100 / rate));
+            vaporTimer = setInterval(() => {
+                const p = document.createElement('div');
+                p.className = 'vapor-particle absolute w-2 h-2 rounded-full bg-sky-200/70 pointer-events-none';
+                p.style.left = (20 + Math.random() * 60) + '%';
+                p.style.bottom = '4px';
+                container.appendChild(p);
+                setTimeout(() => p.remove(), 1800);
+            }, intervalMs);
+        }
+
+        // Continuous slow real-time uptake ticker during Stage 3
+        setInterval(() => {
+            if (labState.stage === 3 && !labState.isBusy && labState.uptakeHeightCm < 15.0) {
+                const rate = computeTranspirationRate();
+                labState.uptakeHeightCm = Math.min(15.0, labState.uptakeHeightCm + rate * 0.045);
+                labState.elapsedHours = Math.min(4.0, labState.elapsedHours + 0.03);
+                updatePlantVisualUptake();
+                updateTelemetryAndAtmosphere();
+            }
+        }, 400);
+
+        function updatePlantVisualUptake() {
+            // Map 0..15 cm uptake height to SVG clip rect (y from 140 up to 12, height 0 to 128)
+            const ratio = Math.min(1, labState.uptakeHeightCm / 15.0);
+            const h = ratio * 128;
+            const y = 140 - h;
+            const clipRect = document.getElementById('xylemClipRect');
+            clipRect.setAttribute('y', y);
+            clipRect.setAttribute('height', h);
+
+            // Tint leaf veins & edges when dye reaches upper canopy (> 9 cm)
+            const tintColor = labState.dyeColor === 'red' ? '#f43f5e' : '#0284c7';
+            const leafTint = labState.dyeColor === 'red' ? '#fb7185' : '#38bdf8';
+            if (labState.uptakeHeightCm >= 9.5) {
+                ['leafVeinLeft', 'leafVeinCenter', 'leafVeinRight'].forEach(id => {
+                    document.getElementById(id).setAttribute('stroke', tintColor);
+                });
+                document.querySelector('#leafClusterCenter ellipse').setAttribute('fill', leafTint);
+            }
+        }
+
+        // --- ENVIRONMENTAL CONTROLS (Sun, Fan, Humidity Dome, Fast-Forward) ---
+        function toggleSunLamp() {
+            labState.sunOn = !labState.sunOn;
+            playCue('switch');
+            const bulb = document.getElementById('sunBulbIcon');
+            const btn = document.getElementById('sunLampBtn');
+            const cone = document.getElementById('sunBeamCone');
+            const panelLabel = document.getElementById('panelSunLabel');
+
+            if (labState.sunOn) {
+                bulb.className = "w-11 h-11 rounded-full bg-amber-300 border-2 border-white flex items-center justify-center text-xl shadow-[0_0_25px_#fcd34d] scale-105 transition-all";
+                btn.textContent = "Lamp: ON ☀️";
+                btn.className = "mt-1.5 px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-extrabold transition cursor-pointer";
+                cone.classList.remove('hidden');
+                panelLabel.textContent = "Sun: ON ☀️";
+            } else {
+                bulb.className = "w-11 h-11 rounded-full bg-slate-700 border-2 border-slate-500 flex items-center justify-center text-xl transition-all";
+                btn.textContent = "Lamp: OFF";
+                btn.className = "mt-1.5 px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-500 transition cursor-pointer";
+                cone.classList.add('hidden');
+                panelLabel.textContent = "Sun: OFF";
+            }
+            updateTelemetryAndAtmosphere();
+        }
+
+        function cycleFanSpeed() {
+            const next = (labState.fanLevel + 1) % 3;
+            document.getElementById('fanSlider').value = next;
+            setFanLevel(next);
+        }
+
+        function setFanLevel(val) {
+            labState.fanLevel = Number(val);
+            playCue('switch');
+            const blades = document.getElementById('fanBladesGroup');
+            const badge = document.getElementById('fanSpeedBadge');
+            const streaks = document.getElementById('windStreaksLayer');
+            const panelText = document.getElementById('panelFanText');
+
+            if (labState.fanLevel === 0) {
+                blades.classList.remove('fan-spinning');
+                badge.textContent = "OFF";
+                badge.className = "mt-1 px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px] font-bold";
+                streaks.classList.add('hidden');
+                panelText.textContent = "OFF (0 km/h)";
+            } else if (labState.fanLevel === 1) {
+                blades.classList.add('fan-spinning');
+                blades.style.setProperty('--fan-speed', '0.55s');
+                badge.textContent = "LOW";
+                badge.className = "mt-1 px-2 py-0.5 rounded bg-sky-500/30 text-sky-300 text-[10px] font-bold";
+                streaks.classList.remove('hidden');
+                panelText.textContent = "Low (8 km/h)";
+            } else {
+                blades.classList.add('fan-spinning');
+                blades.style.setProperty('--fan-speed', '0.2s');
+                badge.textContent = "HIGH";
+                badge.className = "mt-1 px-2 py-0.5 rounded bg-emerald-500/30 text-emerald-300 text-[10px] font-bold";
+                streaks.classList.remove('hidden');
+                panelText.textContent = "High (20 km/h)";
+            }
+            updateTelemetryAndAtmosphere();
+        }
+
+        function applyHumidityDome() {
+            labState.domeOn = true;
+            document.getElementById('placedHumidityDome').classList.remove('hidden');
+            document.getElementById('panelDomeLabel').textContent = "Dome: ON 💦";
+            playCue('drop');
+            updateTelemetryAndAtmosphere();
+        }
+
+        function removeHumidityDome() {
+            labState.domeOn = false;
+            document.getElementById('placedHumidityDome').classList.add('hidden');
+            document.getElementById('panelDomeLabel').textContent = "Dome: OFF";
+            playCue('switch');
+            updateTelemetryAndAtmosphere();
+        }
+
+        function toggleDomeFromPanel() {
+            if (labState.domeOn) removeHumidityDome();
+            else applyHumidityDome();
+        }
+
+        function fastForwardTimeLapse() {
+            if (labState.stage !== 3 || labState.isBusy) return;
+            labState.isBusy = true;
+            playCue('switch');
+
+            const startH = labState.uptakeHeightCm;
+            const targetH = 14.5;
+            const startHrs = labState.elapsedHours;
+            const targetHrs = 4.0;
+            const duration = 2200;
+            const t0 = performance.now();
+
+            setPrompt(`⏩ Fast-forwarding 4 hours... Watch the colored tracer dye climb up the xylem vessels into the leaves!`);
+
+            function animateStep(now) {
+                const p = Math.min((now - t0) / duration, 1);
+                labState.uptakeHeightCm = startH + (targetH - startH) * p;
+                labState.elapsedHours = startHrs + (targetHrs - startHrs) * p;
+                updatePlantVisualUptake();
+                updateTelemetryAndAtmosphere();
+
+                if (p < 1) {
+                    requestAnimationFrame(animateStep);
+                } else {
+                    labState.isBusy = false;
+                    labState.stage = 4;
+                    labState.subStep = 'slice_stem';
+                    playCue('success');
+                    updateLabUI();
+                }
+            }
+            requestAnimationFrame(animateStep);
+        }
+
+        // --- UNIFIED DRAG-AND-DROP POINTER ENGINE ---
+        let dragEl = null;
+        let dragKind = null;
+        let startX = 0, startY = 0;
+
+        document.addEventListener('pointerdown', (e) => {
+            if (labState.isBusy) return;
+            const target = e.target.closest('[data-active-drag="true"]');
+            if (!target) return;
+
+            e.preventDefault();
+            dragEl = target;
+            dragKind = target.getAttribute('data-draggable');
+            startX = e.clientX;
+            startY = e.clientY;
+
+            dragEl.classList.add('dragging');
+            dragEl.setPointerCapture(e.pointerId);
+            playCue('pickup', e.clientX, e.clientY);
+        });
+
+        document.addEventListener('pointermove', (e) => {
+            if (!dragEl) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            dragEl.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`;
+
+            const zone = getValidDropZone(dragKind, e.clientX, e.clientY);
+            document.querySelectorAll('.drop-zone-hover').forEach(el => el.classList.remove('drop-zone-hover'));
+            if (zone) zone.classList.add('drop-zone-hover');
+        });
+
+        document.addEventListener('pointerup', (e) => {
+            if (!dragEl) return;
+            const zone = getValidDropZone(dragKind, e.clientX, e.clientY);
+            dragEl.classList.remove('dragging');
+            dragEl.style.transform = '';
+            document.querySelectorAll('.drop-zone-hover').forEach(el => el.classList.remove('drop-zone-hover'));
+
+            const kind = dragKind;
+            dragEl = null;
+            dragKind = null;
+
+            if (zone) executeStageDrop(kind, e.clientX, e.clientY);
+        });
+
+        function isInside(x, y, el) {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            const pad = 28;
+            return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+        }
+
+        function getValidDropZone(kind, x, y) {
+            const centerStand = document.getElementById('centerStandDropZone');
+            const cuttingBoard = document.getElementById('cuttingBoardDropZone');
+            const microscope = document.getElementById('microscopeDropZone');
+
+            if (kind === 'beaker' && labState.stage === 1 && labState.subStep === 'place_beaker') {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'pitcher' && labState.stage === 1 && labState.subStep === 'fill_water') {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'dropper' && labState.stage === 1 && labState.subStep === 'add_dye') {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'scalpel' && labState.stage === 2 && labState.subStep === 'cut_stem') {
+                return isInside(x, y, cuttingBoard) ? cuttingBoard : null;
+            }
+            if (kind === 'plant' && labState.stage === 2 && labState.subStep === 'plant_to_beaker') {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'dome' && labState.stage >= 3) {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'scalpel' && labState.stage === 4 && labState.subStep === 'slice_stem') {
+                return isInside(x, y, centerStand) ? centerStand : null;
+            }
+            if (kind === 'slice' && labState.stage === 4 && labState.subStep === 'slice_to_scope') {
+                return isInside(x, y, microscope) ? microscope : null;
+            }
+            return null;
+        }
+
+        function executeStageDrop(kind, x, y) {
+            // Stage 1A: Place beaker on center stand
+            if (kind === 'beaker' && labState.stage === 1 && labState.subStep === 'place_beaker') {
+                const beaker = document.getElementById('labBeaker');
+                const slot = document.getElementById('standBeakerSlot');
+                document.getElementById('standHintText').classList.add('hidden');
+                document.getElementById('beakerCaption').classList.add('hidden');
+                slot.appendChild(beaker);
+                labState.subStep = 'fill_water';
+                playCue('drop', x, y);
+                updateLabUI();
+            }
+            // Stage 1B: Pour water into beaker
+            else if (kind === 'pitcher' && labState.stage === 1 && labState.subStep === 'fill_water') {
+                const liq = document.getElementById('beakerLiquid');
+                liq.style.height = '72%';
+                liq.style.backgroundColor = 'rgba(186, 230, 253, 0.52)';
+                labState.subStep = 'add_dye';
+                playCue('pour', x, y);
+                updateLabUI();
+            }
+            // Stage 1C: Drip tracer dye into water
+            else if (kind === 'dropper' && labState.stage === 1 && labState.subStep === 'add_dye') {
+                labState.isBusy = true;
+                const beaker = document.getElementById('labBeaker');
+                const r = beaker.getBoundingClientRect();
+                const dotColor = labState.dyeColor === 'red' ? 'bg-rose-500' : 'bg-sky-500';
+                const liqColor = labState.dyeColor === 'red' ? 'rgba(244, 63, 94, 0.72)' : 'rgba(2, 132, 199, 0.72)';
+
+                let drops = 0;
+                const iv = setInterval(() => {
+                    drops++;
+                    playCue('drip', r.left + r.width / 2, r.top);
+                    const d = document.createElement('div');
+                    d.className = `dye-droplet fixed w-3 h-4 rounded-full ${dotColor} z-50 pointer-events-none`;
+                    d.style.left = (r.left + r.width * (0.35 + drops * 0.12)) + 'px';
+                    d.style.top = (r.top - 35) + 'px';
+                    document.body.appendChild(d);
+                    setTimeout(() => d.remove(), 500);
+
+                    if (drops >= 3) {
+                        clearInterval(iv);
+                        document.getElementById('beakerLiquid').style.backgroundColor = liqColor;
+                        setTimeout(() => {
+                            labState.isBusy = false;
+                            labState.stage = 2;
+                            labState.subStep = 'cut_stem';
+                            updateLabUI();
+                        }, 550);
+                    }
+                }, 280);
+            }
+            // Stage 2A: Cut celery base with scalpel
+            else if (kind === 'scalpel' && labState.stage === 2 && labState.subStep === 'cut_stem') {
+                document.getElementById('freshCutBadge').classList.remove('hidden');
+                labState.subStep = 'plant_to_beaker';
+                playCue('cut', x, y);
+                updateLabUI();
+            }
+            // Stage 2B: Place cut plant stem into dyed water beaker
+            else if (kind === 'plant' && labState.stage === 2 && labState.subStep === 'plant_to_beaker') {
+                const plant = document.getElementById('plantSpecimen');
+                const slot = document.getElementById('beakerPlantSlot');
+                plant.style.transform = 'scale(0.95) translateY(-18px)';
+                slot.appendChild(plant);
+                labState.stage = 3;
+                labState.subStep = 'observe_transpiration';
+                labState.uptakeHeightCm = 2.2; // Initial capillary rise upon immersion!
+                updatePlantVisualUptake();
+                updateTelemetryAndAtmosphere();
+                playCue('drop', x, y);
+                updateLabUI();
+            }
+            // Stage 3: Humidity Dome dragged onto plant
+            else if (kind === 'dome' && labState.stage >= 3) {
+                applyHumidityDome();
+            }
+            // Stage 4A: Scalpel slices thin cross-section disk from stained stem
+            else if (kind === 'scalpel' && labState.stage === 4 && labState.subStep === 'slice_stem') {
+                const sliceEl = document.getElementById('stemSliceDisk');
+                sliceEl.classList.remove('hidden');
+                const dotFill = labState.dyeColor === 'red' ? '#f43f5e' : '#0284c7';
+                sliceEl.querySelectorAll('circle').forEach(c => c.setAttribute('fill', dotFill));
+                labState.subStep = 'slice_to_scope';
+                playCue('cut', x, y);
+                updateLabUI();
+            }
+            // Stage 4B: Place stem slice onto Optical Microscope Stage
+            else if (kind === 'slice' && labState.stage === 4 && labState.subStep === 'slice_to_scope') {
+                document.getElementById('stemSliceDisk').classList.add('hidden');
+                document.getElementById('microscopeSlideHighlight').setAttribute('fill', '#22c55e');
+                document.getElementById('microscopeSlideHighlight').setAttribute('opacity', '1');
+                playCue('drop', x, y);
+                openMicroscopeModal();
+            }
+        }
+
+        // --- CONTEXTUAL QUICK-ACTION BUTTON (Accessible 1-Click Alternative to Dragging) ---
+        function triggerContextualQuickAction() {
+            if (labState.isBusy) return;
+            if (labState.stage === 1) {
+                if (labState.subStep === 'place_beaker') executeStageDrop('beaker');
+                else if (labState.subStep === 'fill_water') executeStageDrop('pitcher');
+                else if (labState.subStep === 'add_dye') executeStageDrop('dropper');
+            } else if (labState.stage === 2) {
+                if (labState.subStep === 'cut_stem') executeStageDrop('scalpel');
+                else if (labState.subStep === 'plant_to_beaker') executeStageDrop('plant');
+            } else if (labState.stage === 3) {
+                fastForwardTimeLapse();
+            } else if (labState.stage === 4) {
+                if (labState.subStep === 'slice_stem') executeStageDrop('scalpel');
+                else if (labState.subStep === 'slice_to_scope') executeStageDrop('slice');
+            } else if (labState.stage === 5) {
+                document.getElementById('quizModal').classList.remove('hidden');
+            }
+        }
+
+        // --- UI & NOTEBOOK RENDERING ---
+        function setPrompt(html) {
+            document.getElementById('actionPromptText').innerHTML = html;
+        }
+
+        function updateLabUI() {
+            document.getElementById('stageBadge').textContent = `Stage ${labState.stage} of 5`;
+            const pct = Math.min(100, (labState.stage - 1) * 22 + 15);
+            document.getElementById('labProgressBar').style.width = `${pct}%`;
+
+            // Render 5-Stage Notebook List
+            const listEl = document.getElementById('stagesList');
+            listEl.innerHTML = STAGES_INFO.map(st => {
+                const done = st.id < labState.stage || (st.id === 5 && labState.subStep === 'quiz_done');
+                const active = st.id === labState.stage && !done;
+                const cls = done
+                    ? "bg-emerald-950/35 border-emerald-500/40 text-emerald-200"
+                    : active
+                        ? "bg-sky-950/55 border-sky-400/70 text-white shadow-md"
+                        : "bg-slate-800/40 border-slate-800 text-slate-400 opacity-70";
+                return `
+                    <div class="p-2.5 rounded-xl border transition-all ${cls}">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold">${st.title}</span>
+                            <span class="text-xs">${done ? '✅' : active ? '🔵' : '⚪'}</span>
+                        </div>
+                        <p class="text-[11px] mt-0.5 opacity-90 leading-snug">${st.desc}</p>
+                    </div>
+                `;
+            }).join('');
+
+            // Update Science Explanation
+            document.getElementById('scienceWhyText').textContent = STAGES_INFO[labState.stage - 1].why;
+
+            // Show/Hide Stage 3 Environmental Controls Card
+            const envCard = document.getElementById('envControlsCard');
+            if (labState.stage >= 3) envCard.classList.remove('hidden');
+            else envCard.classList.add('hidden');
+
+            // Reset Active Draggables & Drop Zones
+            document.querySelectorAll('[data-draggable]').forEach(el => el.removeAttribute('data-active-drag'));
+            document.querySelectorAll('.drop-zone-active').forEach(el => el.classList.remove('drop-zone-active'));
+
+            const centerStand = document.getElementById('centerStandDropZone');
+            const cuttingBoard = document.getElementById('cuttingBoardDropZone');
+            const microscope = document.getElementById('microscopeDropZone');
+            const qLabel = document.getElementById('quickActionLabel');
+
+            if (labState.stage === 1) {
+                if (labState.subStep === 'place_beaker') {
+                    document.getElementById('labBeaker').setAttribute('data-active-drag', 'true');
+                    centerStand.classList.add('drop-zone-active');
+                    setPrompt(`Stage 1A: Drag the <strong class="text-sky-300">250mL Beaker</strong> onto the central <strong class="text-amber-300">Experiment Stand</strong>.`);
+                    qLabel.textContent = "Place Beaker on Stand";
+                } else if (labState.subStep === 'fill_water') {
+                    document.getElementById('waterPitcher').setAttribute('data-active-drag', 'true');
+                    centerStand.classList.add('drop-zone-active');
+                    setPrompt(`Stage 1B: Drag the <strong class="text-sky-300">Water Pitcher</strong> over the beaker to fill it with water.`);
+                    qLabel.textContent = "Pour Water into Beaker";
+                } else if (labState.subStep === 'add_dye') {
+                    document.getElementById('dyeDropper').setAttribute('data-active-drag', 'true');
+                    centerStand.classList.add('drop-zone-active');
+                    setPrompt(`Stage 1C: Drag the <strong class="text-rose-300">Tracer Dye Dropper</strong> over the beaker to color the water.`);
+                    qLabel.textContent = "Add Tracer Dye Droplets";
+                }
+            } else if (labState.stage === 2) {
+                if (labState.subStep === 'cut_stem') {
+                    document.getElementById('labScalpel').setAttribute('data-active-drag', 'true');
+                    cuttingBoard.classList.add('drop-zone-active');
+                    setPrompt(`Stage 2A: Drag the <strong class="text-sky-300">Scalpel</strong> across the celery stem on the cutting board to make a fresh angled cut.`);
+                    qLabel.textContent = "Make Fresh Cut with Scalpel";
+                } else if (labState.subStep === 'plant_to_beaker') {
+                    document.getElementById('plantSpecimen').setAttribute('data-active-drag', 'true');
+                    centerStand.classList.add('drop-zone-active');
+                    setPrompt(`Stage 2B: Drag the freshly cut <strong class="text-emerald-300">Leafy Celery Shoot</strong> into the dyed water beaker.`);
+                    qLabel.textContent = "Place Stem into Dyed Water";
+                }
+            } else if (labState.stage === 3) {
+                document.getElementById('humidityDomeItem').setAttribute('data-active-drag', 'true');
+                setPrompt(`Stage 3: Toggle the <strong class="text-amber-300">Solar Lamp</strong>, <strong class="text-sky-300">Breeze Fan</strong>, or <strong class="text-slate-200">Humidity Dome</strong>, then click <strong>Fast-Forward 4 Hours</strong>!`);
+                qLabel.textContent = "⏩ Fast-Forward 4 Hours";
+            } else if (labState.stage === 4) {
+                if (labState.subStep === 'slice_stem') {
+                    document.getElementById('labScalpel').setAttribute('data-active-drag', 'true');
+                    centerStand.classList.add('drop-zone-active');
+                    setPrompt(`Stage 4A: Drag the <strong class="text-sky-300">Scalpel</strong> across the stained stem to slice a thin cross-section disk.`);
+                    qLabel.textContent = "Slice Cross-Section Disk";
+                } else if (labState.subStep === 'slice_to_scope') {
+                    document.getElementById('stemSliceDisk').setAttribute('data-active-drag', 'true');
+                    microscope.classList.add('drop-zone-active');
+                    setPrompt(`Stage 4B: Drag the <strong class="text-emerald-300">Stem Slice</strong> onto the <strong class="text-sky-300">Optical Microscope Stage</strong>.`);
+                    qLabel.textContent = "Inspect Slice Under Microscope";
+                }
+            } else if (labState.stage === 5) {
+                setPrompt(`🎉 <strong>Experiment Complete!</strong> Open the Mastery Quiz or keep testing environmental conditions on the bench.`);
+                qLabel.textContent = "Open Stage 5 Mastery Quiz";
+            }
+        }
+
+        // --- MICROSCOPE MODAL INTERACTIONS ---
+        function openMicroscopeModal() {
+            document.getElementById('microscopeModal').classList.remove('hidden');
+        }
+
+        function closeMicroscopeModal() {
+            document.getElementById('microscopeModal').classList.add('hidden');
+        }
+
+        function setMagnification(mag, scale) {
+            document.getElementById('magBadge').textContent = `${mag}× Magnification`;
+            document.getElementById('microscopeCrossSectionSvg').style.transform = `scale(${scale})`;
+            playCue('switch');
+        }
+
+        function inspectTissue(tissue) {
+            const box = document.getElementById('tissueDetailBox');
+            playCue('switch');
+            if (tissue === 'xylem') {
+                box.innerHTML = `<strong class="text-rose-400">Xylem Vessels (Stained):</strong> Notice how ONLY the hollow, lignified xylem tubes absorbed the colored tracer dye! Xylem transports water and dissolved minerals upward from roots/stem to leaves via cohesion-tension pull.`;
+            } else if (tissue === 'phloem') {
+                box.innerHTML = `<strong class="text-emerald-400">Phloem Tissue (Unstained):</strong> Located just outside the xylem inside each vascular bundle, living phloem sieve tubes transport organic sugars (sucrose) made during photosynthesis rather than bulk water from the beaker.`;
+            } else {
+                box.innerHTML = `<strong class="text-lime-400">Parenchyma Ground Tissue:</strong> Surrounds the vascular bundles to store nutrients and provide turgor support. Because bulk upward water flow occurs inside xylem conduits, ground cells remain largely unstained.`;
+            }
+        }
+
+        function completeStage4AndOpenQuiz() {
+            closeMicroscopeModal();
+            labState.stage = 5;
+            labState.subStep = 'quiz_ready';
+            updateLabUI();
+            document.getElementById('quizModal').classList.remove('hidden');
+        }
+
+        // --- QUIZ HANDLERS ---
+        function closeQuizModal() {
+            document.getElementById('quizModal').classList.add('hidden');
+        }
+
+        function answerQuiz(qNum, btn, isCorrect) {
+            const container = document.getElementById(`q${qNum}Opts`);
+            const feedback = document.getElementById(`q${qNum}Feedback`);
+            container.querySelectorAll('button').forEach(b => {
+                b.classList.remove('border-emerald-500', 'bg-emerald-950/60', 'border-rose-500', 'bg-rose-950/60');
+            });
+
+            feedback.classList.remove('hidden');
+            if (isCorrect) {
+                btn.classList.add('border-emerald-500', 'bg-emerald-950/60');
+                feedback.className = "mt-1.5 text-[11px] font-bold text-emerald-400";
+                feedback.textContent = "✅ Spot on! Great scientific reasoning.";
+                labState.quizScore[qNum] = true;
+                playCue('success');
+            } else {
+                btn.classList.add('border-rose-500', 'bg-rose-950/60');
+                feedback.className = "mt-1.5 text-[11px] font-bold text-rose-400";
+                feedback.textContent = "❌ Not quite — review the microscope view and environmental controls, then try again!";
+            }
+
+            if (labState.quizScore[1] && labState.quizScore[2] && labState.quizScore[3]) {
+                labState.subStep = 'quiz_done';
+                updateLabUI();
+            }
+        }
+
+        // --- FULL LAB RESET ---
+        function resetLab() {
+            closeMicroscopeModal();
+            closeQuizModal();
+
+            labState.stage = 1;
+            labState.subStep = 'place_beaker';
+            labState.sunOn = false;
+            labState.fanLevel = 0;
+            labState.domeOn = false;
+            labState.uptakeHeightCm = 0;
+            labState.elapsedHours = 0;
+            labState.isBusy = false;
+            labState.quizScore = { 1: false, 2: false, 3: false };
+
+            // Return Beaker to Prep Station
+            const beaker = document.getElementById('labBeaker');
+            const beakerWrap = document.getElementById('beakerDraggableWrap');
+            const caption = document.getElementById('beakerCaption');
+            beakerWrap.insertBefore(beaker, caption);
+            caption.classList.remove('hidden');
+            document.getElementById('standHintText').classList.remove('hidden');
+
+            const liq = document.getElementById('beakerLiquid');
+            liq.style.height = '0%';
+
+            // Return Plant Specimen to Cutting Board
+            const plant = document.getElementById('plantSpecimen');
+            const board = document.getElementById('cuttingBoardDropZone');
+            plant.style.transform = '';
+            board.insertBefore(plant, board.lastElementChild);
+
+            document.getElementById('freshCutBadge').classList.add('hidden');
+            document.getElementById('stemSliceDisk').classList.add('hidden');
+            document.getElementById('microscopeSlideHighlight').setAttribute('fill', '#38bdf8');
+            document.getElementById('microscopeSlideHighlight').setAttribute('opacity', '0.4');
+
+            // Reset Leaf Tint & Xylem Clip
+            ['leafVeinLeft', 'leafVeinCenter', 'leafVeinRight'].forEach(id => {
+                document.getElementById(id).setAttribute('stroke', '#14532d');
+            });
+            document.querySelector('#leafClusterCenter ellipse').setAttribute('fill', '#16a34a');
+            updatePlantVisualUptake();
+
+            // Reset Sun, Fan, Humidity Dome
+            if (document.getElementById('sunBeamCone')) document.getElementById('sunBeamCone').classList.add('hidden');
+            document.getElementById('sunBulbIcon').className = "w-11 h-11 rounded-full bg-slate-700 border-2 border-slate-500 flex items-center justify-center text-xl transition-all";
+            document.getElementById('sunLampBtn').textContent = "Lamp: OFF";
+            document.getElementById('sunLampBtn').className = "mt-1.5 px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-bold border border-slate-500 transition cursor-pointer";
+            document.getElementById('panelSunLabel').textContent = "Sun: OFF";
+
+            document.getElementById('fanSlider').value = 0;
+            setFanLevel(0);
+            removeHumidityDome();
+
+            // Reset Quiz Feedback
+            [1, 2, 3].forEach(n => {
+                document.getElementById(`q${n}Feedback`).classList.add('hidden');
+                document.querySelectorAll(`#q${n}Opts button`).forEach(b => {
+                    b.classList.remove('border-emerald-500', 'bg-emerald-950/60', 'border-rose-500', 'bg-rose-950/60');
+                });
+            });
+
+            updateTelemetryAndAtmosphere();
+            updateLabUI();
+        }
+
+        // Bootstrap on load
+        window.onload = function() {
+            setDyeColor('red');
+            updateTelemetryAndAtmosphere();
+            updateLabUI();
+        };
+    </script>
+</body>
+</html>
